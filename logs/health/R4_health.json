@@ -1,0 +1,49 @@
+{
+  "total": 5,
+  "up": 1,
+  "down": 4,
+  "no_ip": 4,
+  "health_status": "WARNING",
+  "issues": [
+    "Ethernet0/0 is not fully operational (Status: administratively down, Protocol: down)",
+    "Ethernet0/0 has no IP address assigned",
+    "GigabitEthernet1/0 is not fully operational (Status: administratively down, Protocol: down)",
+    "GigabitEthernet1/0 has no IP address assigned",
+    "GigabitEthernet2/0 is not fully operational (Status: administratively down, Protocol: down)",
+    "GigabitEthernet2/0 has no IP address assigned",
+    "GigabitEthernet3/0 is not fully operational (Status: administratively down, Protocol: down)",
+    "GigabitEthernet3/0 has no IP address assigned"
+  ],
+  "interfaces": [
+    {
+      "name": "Ethernet0/0",
+      "ip_address": "unassigned",
+      "status": "administratively down",
+      "protocol": "down"
+    },
+    {
+      "name": "GigabitEthernet0/0",
+      "ip_address": "10.10.13.2",
+      "status": "up",
+      "protocol": "up"
+    },
+    {
+      "name": "GigabitEthernet1/0",
+      "ip_address": "unassigned",
+      "status": "administratively down",
+      "protocol": "down"
+    },
+    {
+      "name": "GigabitEthernet2/0",
+      "ip_address": "unassigned",
+      "status": "administratively down",
+      "protocol": "down"
+    },
+    {
+      "name": "GigabitEthernet3/0",
+      "ip_address": "unassigned",
+      "status": "administratively down",
+      "protocol": "down"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+    "devices": [
+      {
+        "name": "RouterSSH",
+        "host": "100.100.100.100",
+        "username": "admin",
+        "password": "900321450",
+        "port": 22,
+        "device_type": "cisco_ios"
+      },
+      {
+        "name": "R2",
+        "host": "10.10.12.2",
+        "username": "admin",
+        "password": "900321450",
+        "port": 22,
+        "device_type": "cisco_ios"
+      },
+      {
+        "name": "R3",
+        "host": "10.10.11.2",
+        "username": "admin",
+        "password": "900321450",
+        "port": 22,
+        "device_type": "cisco_ios"
+      },
+      {
+        "name": "R4",
+        "host": "10.10.13.2",
+        "username": "admin",
+        "password": "900321450",
+        "port": 22,
+        "device_type": "cisco_ios"
+      }
+    ]
+  }
+  

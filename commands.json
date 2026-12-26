@@ -1,0 +1,30 @@
+
+{
+  "commands": [
+    {
+      "name": "Interface Status",
+      "command": "show ip interface brief",
+      "enabled": true
+    },
+    {
+      "name": "Routing Table",
+      "command": "show ip route",
+      "enabled": true
+    },
+    {
+      "name": "Device Version",
+      "command": "show version",
+      "enabled": false
+    },
+    {
+      "name": "CDP Neighbors",
+      "command": "show cdp neighbors detail",
+      "enabled": true
+    },
+    {
+      "name": "Running Configuration",
+      "command": "show running-config",
+      "enabled": false
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "root_device": "RouterSSH",
+  "generated_at": "2026-12-26T18:50:15.181581288+00:00",
+  "nodes": [
+    {
+      "name": "RouterSSH",
+      "ip_address": "100.100.100.100",
+      "depth": 0,
+      "reachable": true
+    },
+    {
+      "name": "R2",
+      "ip_address": "10.10.12.2",
+      "depth": 1,
+      "reachable": true
+    },
+    {
+      "name": "R3",
+      "ip_address": "10.10.11.2",
+      "depth": 1,
+      "reachable": true
+    },
+    {
+      "name": "R4",
+      "ip_address": "10.10.13.2",
+      "depth": 2,
+      "reachable": true
+    }
+  ],
+  "links": [
+    {
+      "local_device": "RouterSSH",
+      "local_interface": "GigabitEthernet2/0",
+      "remote_device": "R2",
+      "remote_interface": "GigabitEthernet0/0",
+      "protocol": "CDP"
+    },
+    {
+      "local_device": "RouterSSH",
+      "local_interface": "GigabitEthernet3/0",
+      "remote_device": "R3",
+      "remote_interface": "GigabitEthernet0/0",
+      "protocol": "CDP"
+    },
+    {
+      "local_device": "R3",
+      "local_interface": "GigabitEthernet2/0",
+      "remote_device": "R4",
+      "remote_interface": "GigabitEthernet0/0",
+      "protocol": "CDP"
+    }
+  ],
+  "unknown_neighbors": [],
+  "dhcp_clients": []
+}
