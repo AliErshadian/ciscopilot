@@ -42,6 +42,7 @@ pub struct SharedUi {
     pub notifications: Arc<UiNotifications>,
     pub dashboard: Arc<RwLock<Arc<DashboardData>>>,
     pub controls: Arc<Controls>,
+    pub management: Arc<crate::management::Management>,
 }
 
 #[derive(Clone, Debug)]
@@ -84,6 +85,7 @@ pub struct DashboardData {
     pub interval_seconds: u64,
     pub error: Option<String>,
     pub discovery_error: Option<String>,
+    pub history: Vec<CycleHistory>,
 }
 
 #[derive(Default)]
@@ -91,6 +93,15 @@ pub struct Controls {
     pub monitor_now: tokio::sync::Notify,
     pub discover_now: tokio::sync::Notify,
     pub paused: std::sync::atomic::AtomicBool,
+    pub settings_changed: tokio::sync::Notify,
+}
+
+#[derive(Clone, Debug)]
+pub struct CycleHistory {
+    pub timestamp: String,
+    pub online: usize,
+    pub offline: usize,
+    pub duration_ms: u64,
 }
 
 impl SharedUi {

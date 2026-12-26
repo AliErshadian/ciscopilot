@@ -32,15 +32,15 @@ Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP
 Gateway of last resort is not set
 
       10.0.0.0/8 is variably subnetted, 5 subnets, 2 masks
-D        10.10.10.0/24 [90/3328] via 10.10.13.1, 00:39:46, GigabitEthernet0/0
-D        10.10.11.0/24 [90/3072] via 10.10.13.1, 00:39:51, GigabitEthernet0/0
-D        10.10.12.0/24 [90/3328] via 10.10.13.1, 00:39:46, GigabitEthernet0/0
+D        10.10.10.0/24 [90/3328] via 10.10.13.1, 00:54:19, GigabitEthernet0/0
+D        10.10.11.0/24 [90/3072] via 10.10.13.1, 00:54:24, GigabitEthernet0/0
+D        10.10.12.0/24 [90/3328] via 10.10.13.1, 00:54:19, GigabitEthernet0/0
 C        10.10.13.0/24 is directly connected, GigabitEthernet0/0
 L        10.10.13.2/32 is directly connected, GigabitEthernet0/0
       100.0.0.0/24 is subnetted, 1 subnets
-D        100.100.100.0 [90/3328] via 10.10.13.1, 00:39:46, GigabitEthernet0/0
-D     192.168.2.0/24 [90/3584] via 10.10.13.1, 00:39:46, GigabitEthernet0/0
-D     192.168.3.0/24 [90/3072] via 10.10.13.1, 00:39:51, GigabitEthernet0/0
+D        100.100.100.0 [90/3328] via 10.10.13.1, 00:54:19, GigabitEthernet0/0
+D     192.168.2.0/24 [90/3584] via 10.10.13.1, 00:54:19, GigabitEthernet0/0
+D     192.168.3.0/24 [90/3072] via 10.10.13.1, 00:54:24, GigabitEthernet0/0
 R4#
 
 $ show cdp neighbors detail
@@ -52,7 +52,7 @@ Entry address(es):
   IP address: 10.10.13.1
 Platform: Cisco 7206VXR,  Capabilities: Router Source-Route-Bridge 
 Interface: GigabitEthernet0/0,  Port ID (outgoing port): GigabitEthernet2/0
-Holdtime : 131 sec
+Holdtime : 157 sec
 
 Version :
 Cisco IOS Software, 7200 Software (C7200-ADVENTERPRISEK9-M), Version 15.3(3)XB12, RELEASE SOFTWARE (fc2)

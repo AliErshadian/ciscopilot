@@ -32,7 +32,30 @@ pub fn connection_limit(device_count: usize) -> usize {
 
 pub fn configure_connections(device_count: usize) {
     let limit = connection_limit(device_count).min(Semaphore::MAX_PERMITS);
-    let _ = CONNECTIONS.set(Semaphore::new(limit));
+    if CONNECTIONS.set(Semaphore::new(limit)).is_ok() {
+        *CONNECTION_CAPACITY
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = limit;
+    }
+}
+
+static CONNECTION_CAPACITY: Mutex<usize> = Mutex::new(0);
+
+/// Increase the default connection capacity when devices are added.
+pub fn expand_connections(device_count: usize) {
+    if std::env::var_os("CISCOPILOT_MAX_CONNECTIONS").is_some() {
+        return;
+    }
+    let mut capacity = CONNECTION_CAPACITY
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    if *capacity == 0 {
+        *capacity = connections().available_permits();
+    }
+    if device_count > *capacity {
+        connections().add_permits(device_count - *capacity);
+        *capacity = device_count;
+    }
 }
 
 fn connections() -> &'static Semaphore {

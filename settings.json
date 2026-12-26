@@ -1,0 +1,5 @@
+{
+  "interval_seconds": 300,
+  "light_theme": true,
+  "root_device": "RouterSSH"
+}

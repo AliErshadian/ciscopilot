@@ -1,6 +1,6 @@
 {
   "root_device": "RouterSSH",
-  "generated_at": "2026-12-26T19:17:49.431731072+00:00",
+  "generated_at": "2026-12-26T19:32:07.806515332+00:00",
   "nodes": [
     {
       "name": "RouterSSH",
@@ -29,10 +29,17 @@
   ],
   "links": [
     {
-      "local_device": "R4",
+      "local_device": "R3",
       "local_interface": "GigabitEthernet0/0",
-      "remote_device": "R3",
-      "remote_interface": "GigabitEthernet2/0",
+      "remote_device": "RouterSSH",
+      "remote_interface": "GigabitEthernet3/0",
+      "protocol": "CDP"
+    },
+    {
+      "local_device": "R3",
+      "local_interface": "GigabitEthernet2/0",
+      "remote_device": "R4",
+      "remote_interface": "GigabitEthernet0/0",
       "protocol": "CDP"
     },
     {
@@ -41,17 +48,17 @@
       "remote_device": "R2",
       "remote_interface": "GigabitEthernet0/0",
       "protocol": "CDP"
-    },
-    {
-      "local_device": "RouterSSH",
-      "local_interface": "GigabitEthernet3/0",
-      "remote_device": "R3",
-      "remote_interface": "GigabitEthernet0/0",
-      "protocol": "CDP"
     }
   ],
   "unknown_neighbors": [],
   "dhcp_clients": [
+    {
+      "ip_address": "192.168.3.2",
+      "mac_address": "0100.5079.6668.04",
+      "lease_expiration": "Dec",
+      "client_type": "27",
+      "dhcp_server": "R3"
+    },
     {
       "ip_address": "10.10.10.2",
       "mac_address": "0100.5079.6668.00",
@@ -65,13 +72,6 @@
       "lease_expiration": "Dec",
       "client_type": "27",
       "dhcp_server": "RouterSSH"
-    },
-    {
-      "ip_address": "192.168.3.2",
-      "mac_address": "0100.5079.6668.04",
-      "lease_expiration": "Dec",
-      "client_type": "27",
-      "dhcp_server": "R3"
     },
     {
       "ip_address": "192.168.2.2",

@@ -2,37 +2,68 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 
 use crate::gui::app::CiscoPilotApp;
+use crate::gui::theme;
 use crate::monitor::events::MonitorEvent;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Page {
+    Overview,
     #[default]
     Topology,
     Devices,
     Interfaces,
     Monitoring,
     Events,
+    Console,
+    Backups,
+    Dhcp,
+    Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 5] = [
+    pub const ALL: [Page; 10] = [
+        Page::Overview,
         Page::Topology,
         Page::Devices,
         Page::Interfaces,
         Page::Monitoring,
         Page::Events,
+        Page::Console,
+        Page::Backups,
+        Page::Dhcp,
+        Page::Settings,
     ];
 
     pub fn title(self) -> &'static str {
         match self {
+            Page::Overview => "Overview",
             Page::Topology => "Network Topology",
             Page::Devices => "Devices",
             Page::Interfaces => "Interfaces",
             Page::Monitoring => "Monitoring",
             Page::Events => "Events",
+            Page::Console => "Command Console",
+            Page::Backups => "Configuration Backups",
+            Page::Dhcp => "DHCP Clients",
+            Page::Settings => "Settings",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Page::Overview => "A live summary of your network health and activity.",
+            Page::Topology => "Explore connections between routers and connected clients.",
+            Page::Devices => "Manage your network inventory and SSH connection details.",
+            Page::Interfaces => "Inspect interface addresses and operational status.",
+            Page::Monitoring => "Track device health and review collected command output.",
+            Page::Events => "Review changes detected across your network.",
+            Page::Console => "Run diagnostic commands on multiple devices in parallel.",
+            Page::Backups => "Save, inspect, and compare device running configurations.",
+            Page::Dhcp => "View DHCP leases collected from your routers.",
+            Page::Settings => "Customize monitoring, commands, appearance, and reports.",
         }
     }
 }
@@ -73,19 +104,21 @@ pub struct PageState {
 }
 
 pub fn status_label(ui: &mut egui::Ui, status: Option<bool>) {
+    let theme_colors = crate::gui::theme::colors(ui);
     match status {
-        Some(true) => ui.colored_label(Color32::LIGHT_GREEN, "ONLINE"),
-        Some(false) => ui.colored_label(Color32::LIGHT_RED, "OFFLINE"),
-        None => ui.colored_label(Color32::GRAY, "PENDING"),
+        Some(true) => ui.colored_label(theme_colors.green, "ONLINE"),
+        Some(false) => ui.colored_label(theme_colors.red, "OFFLINE"),
+        None => ui.colored_label(theme_colors.muted, "PENDING"),
     };
 }
 
 fn health_label(ui: &mut egui::Ui, health: &str) {
+    let theme_colors = crate::gui::theme::colors(ui);
     let color = match health {
-        "HEALTHY" => Color32::LIGHT_GREEN,
-        "WARNING" => Color32::YELLOW,
-        "CRITICAL" => Color32::LIGHT_RED,
-        _ => Color32::GRAY,
+        "HEALTHY" => theme_colors.green,
+        "WARNING" => theme_colors.yellow,
+        "CRITICAL" => theme_colors.red,
+        _ => theme_colors.muted,
     };
     ui.colored_label(color, health);
 }
@@ -128,12 +161,19 @@ fn device_filter(ui: &mut egui::Ui, id: &str, selected: &mut Option<String>, dev
 }
 
 fn summary(ui: &mut egui::Ui, title: &str, value: impl ToString) {
-    ui.group(|ui| {
-        ui.vertical(|ui| {
-            ui.label(title);
-            ui.heading(value.to_string());
+    let p = crate::gui::theme::colors(ui);
+    egui::Frame::new()
+        .fill(p.surface)
+        .stroke(egui::Stroke::new(1.0_f32, p.border))
+        .corner_radius(9)
+        .inner_margin(egui::Margin::symmetric(16, 10))
+        .show(ui, |ui| {
+            ui.set_min_width(105.0);
+            ui.vertical(|ui| {
+                ui.label(RichText::new(title).size(12.0).color(p.muted));
+                ui.label(RichText::new(value.to_string()).size(23.0).strong());
+            });
         });
-    });
 }
 
 fn header_row(ui: &mut egui::Ui, columns: &[&str]) {
@@ -200,10 +240,12 @@ impl CiscoPilotApp {
             .map(|device| device.name.clone())
             .collect();
 
-        if let Some(topology) = &self.topology {
-            for node in &topology.nodes {
-                if !names.contains(&node.name) {
-                    names.push(node.name.clone());
+        if !self.shared.management.snapshot().ready {
+            if let Some(topology) = &self.topology {
+                for node in &topology.nodes {
+                    if !names.contains(&node.name) {
+                        names.push(node.name.clone());
+                    }
                 }
             }
         }
@@ -226,9 +268,19 @@ impl CiscoPilotApp {
     }
 
     pub(super) fn render_devices(&mut self, ui: &mut egui::Ui) {
+        let theme_colors = crate::gui::theme::colors(ui);
         let data = Arc::clone(&self.dashboard);
         ui.horizontal(|ui| {
-            ui.heading("Device Inventory");
+            theme::section(ui, "Device Inventory");
+            if ui
+                .add_enabled(
+                    self.shared.management.snapshot().ready,
+                    crate::gui::theme::primary("Add Device"),
+                )
+                .clicked()
+            {
+                self.open_device_editor(None);
+            }
             if ui
                 .add_enabled(!data.discovering, egui::Button::new("Rediscover Network"))
                 .clicked()
@@ -236,7 +288,7 @@ impl CiscoPilotApp {
                 self.request_discovery();
             }
         });
-        ui.label("Devices configured in devices.json. Select a device to view its details.");
+        ui.label("Select a device to view its details, edit its connection, or remove it.");
         ui.add_space(6.0);
 
         let names = self.device_names();
@@ -249,7 +301,7 @@ impl CiscoPilotApp {
             .filter(|name| data.device_status(name, self.topology.as_ref()) == Some(false))
             .count();
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             summary(ui, "Total devices", names.len());
             summary(ui, "Online", online);
             summary(ui, "Offline", offline);
@@ -278,6 +330,7 @@ impl CiscoPilotApp {
         ui.separator();
 
         let mut action: Option<(Page, String)> = None;
+        let mut edit: Option<String> = None;
         let mut shown = 0;
 
         egui::ScrollArea::both()
@@ -369,6 +422,16 @@ impl CiscoPilotApp {
                                 {
                                     action = Some((Page::Topology, name.clone()));
                                 }
+                                let management = self.shared.management.snapshot();
+                                if ui
+                                    .add_enabled(
+                                        info.is_some() && management.ready && !management.busy,
+                                        egui::Button::new("Edit").small(),
+                                    )
+                                    .clicked()
+                                {
+                                    edit = Some(name.clone());
+                                }
                             });
                             ui.end_row();
                         }
@@ -394,7 +457,7 @@ impl CiscoPilotApp {
                         if let Some(monitor) = data.monitors.get(selected) {
                             if let Some(error) = &monitor.error {
                                 ui.colored_label(
-                                    Color32::LIGHT_RED,
+                                    theme_colors.red,
                                     format!("Last error: {}", error),
                                 );
                             }
@@ -433,6 +496,11 @@ impl CiscoPilotApp {
                 }
             });
 
+        if let Some(device) = edit {
+            self.selected_device = Some(device.clone());
+            self.open_device_editor(Some(&device));
+        }
+
         if let Some((page, device)) = action {
             match page {
                 Page::Interfaces => self.open_device_interfaces(&device),
@@ -446,9 +514,8 @@ impl CiscoPilotApp {
     }
 
     pub(super) fn render_interfaces(&mut self, ui: &mut egui::Ui) {
+        let theme_colors = crate::gui::theme::colors(ui);
         let data = Arc::clone(&self.dashboard);
-        ui.heading("Network Interfaces");
-        ui.label("Interface addresses and operational status collected from each device.");
         ui.add_space(6.0);
 
         let mut total = 0;
@@ -470,7 +537,7 @@ impl CiscoPilotApp {
             }
         }
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             summary(ui, "Total interfaces", total);
             summary(ui, "Up", up);
             summary(ui, "Down", total - up);
@@ -584,22 +651,22 @@ impl CiscoPilotApp {
                                 ui.label(&interface.ip_address);
                                 ui.colored_label(
                                     if interface.status.eq_ignore_ascii_case("up") {
-                                        Color32::LIGHT_GREEN
+                                        theme_colors.green
                                     } else {
-                                        Color32::LIGHT_RED
+                                        theme_colors.red
                                     },
                                     &interface.status,
                                 );
                                 ui.colored_label(
                                     if interface.protocol.eq_ignore_ascii_case("up") {
-                                        Color32::LIGHT_GREEN
+                                        theme_colors.green
                                     } else {
-                                        Color32::LIGHT_RED
+                                        theme_colors.red
                                     },
                                     &interface.protocol,
                                 );
                                 if monitor.online == Some(false) {
-                                    ui.colored_label(Color32::YELLOW, "Last known (offline)");
+                                    ui.colored_label(theme_colors.yellow, "Last known (offline)");
                                 } else if monitor.saved {
                                     ui.label("Saved");
                                 } else {
@@ -612,7 +679,7 @@ impl CiscoPilotApp {
 
                 if shown == 0 {
                     ui.label(if total == 0 {
-                        "No interface data available. Enable \"show ip interface brief\" in commands.json and run monitoring."
+                        "No interface data available. Enable \"show ip interface brief\" in Settings and run monitoring."
                     } else {
                         "No interfaces match the current filters."
                     });
@@ -628,18 +695,18 @@ impl CiscoPilotApp {
     }
 
     pub(super) fn render_monitoring(&mut self, ui: &mut egui::Ui) {
+        let theme_colors = crate::gui::theme::colors(ui);
         let data = Arc::clone(&self.dashboard);
         let paused = self.shared.controls.paused.load(Ordering::Relaxed);
 
-        ui.heading("Network Monitoring");
         ui.horizontal_wrapped(|ui| {
             if data.running {
                 ui.spinner();
                 ui.label("Collecting data from devices...");
             } else if paused {
-                ui.colored_label(Color32::YELLOW, "Automatic monitoring paused");
+                ui.colored_label(theme_colors.yellow, "Automatic monitoring paused");
             } else {
-                ui.colored_label(Color32::LIGHT_GREEN, "Automatic monitoring active");
+                ui.colored_label(theme_colors.green, "Automatic monitoring active");
             }
 
             if ui
@@ -693,10 +760,13 @@ impl CiscoPilotApp {
             format!("Enabled commands ({})", data.commands.len()),
             |ui| {
                 if data.commands.is_empty() {
-                    ui.label("No enabled commands. Enable commands in commands.json and restart the application.");
+                    ui.label("No enabled commands. Enable commands in Settings.");
                 }
                 for command in &data.commands {
                     ui.label(format!("{}: {}", command.name, command.command));
+                }
+                if ui.button("Configure monitoring commands").clicked() {
+                    self.page = Page::Settings;
                 }
             },
         );
@@ -779,7 +849,7 @@ impl CiscoPilotApp {
                 };
 
                 if let Some(error) = &monitor.error {
-                    ui.colored_label(Color32::LIGHT_RED, format!("Monitoring error: {}", error));
+                    ui.colored_label(theme_colors.red, format!("Monitoring error: {}", error));
                     if !monitor.output.is_empty() {
                         ui.label(format!(
                             "Showing the last successful output{}.",
@@ -859,9 +929,8 @@ impl CiscoPilotApp {
     }
 
     pub(super) fn render_events(&mut self, ui: &mut egui::Ui) {
+        let theme_colors = crate::gui::theme::colors(ui);
         let data = Arc::clone(&self.dashboard);
-        ui.heading("Network Events");
-        ui.label("Recorded interface state changes and IP address changes.");
         ui.add_space(6.0);
 
         let count = |kind: &str| {
@@ -870,7 +939,7 @@ impl CiscoPilotApp {
                 .filter(|event| event.event_type == kind)
                 .count()
         };
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             summary(ui, "Total events", data.events.len());
             summary(ui, "Interface up", count("INTERFACE_UP"));
             summary(ui, "Interface down", count("INTERFACE_DOWN"));
@@ -1044,9 +1113,9 @@ impl CiscoPilotApp {
                             }
                             ui.label(&event.interface_name);
                             let color = match event.event_type.as_str() {
-                                "INTERFACE_UP" => Color32::LIGHT_GREEN,
-                                "INTERFACE_DOWN" => Color32::LIGHT_RED,
-                                _ => Color32::LIGHT_BLUE,
+                                "INTERFACE_UP" => theme_colors.green,
+                                "INTERFACE_DOWN" => theme_colors.red,
+                                _ => theme_colors.accent,
                             };
                             ui.colored_label(color, &event.event_type);
                             ui.label(&event.previous_state);

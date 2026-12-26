@@ -1,6 +1,7 @@
 mod analyzer;
 mod config;
 mod gui;
+mod management;
 mod monitor;
 mod network;
 mod parser;
@@ -137,8 +138,18 @@ async fn run_topology_discovery(
         );
     }
 
+    let current_names: std::collections::HashSet<String> = ui
+        .management
+        .inventory()
+        .devices
+        .into_iter()
+        .map(|device| device.name)
+        .collect();
     ui.update_dashboard(|data| {
         for node in &topology.nodes {
+            if !current_names.contains(&node.name) {
+                continue;
+            }
             let monitor = data.monitors.entry(node.name.clone()).or_default();
             monitor.online = Some(node.reachable);
             if node.reachable {
@@ -398,8 +409,19 @@ async fn run_monitoring_cycle(
         }
     }
 
+    let current_names: std::collections::HashSet<String> = ui
+        .management
+        .inventory()
+        .devices
+        .into_iter()
+        .map(|device| device.name)
+        .collect();
+
     ui.update_dashboard(|data| {
         for (name, result) in updates {
+            if !current_names.contains(&name) {
+                continue;
+            }
             let monitor = data.monitors.entry(name).or_default();
             monitor.checked_at = Some(checked_at.clone());
             monitor.saved = false;
@@ -491,6 +513,22 @@ async fn run_backend(ui: SharedUi, shutdown: watch::Receiver<bool>, once: bool) 
     )?;
 
     let devices = device_config.devices;
+    let (all_commands, settings) = storage::blocking(|| {
+        Ok((
+            management::load_all_commands()?,
+            management::load_settings()?,
+        ))
+    })
+    .await?;
+    network::batch::configure_connections(devices.len());
+    ui.management.initialize(
+        &ui,
+        management::Inventory {
+            devices: devices.clone(),
+            commands: all_commands,
+            settings: settings.clone(),
+        },
+    );
     println!("[+] {} devices loaded", devices.len());
     println!("[+] {} enabled commands loaded", executable_commands.len());
     println!("[+] Monitoring state loaded");
@@ -521,11 +559,13 @@ async fn run_backend(ui: SharedUi, shutdown: watch::Receiver<bool>, once: bool) 
     };
 
     let discovery = {
-        let devices = devices.clone();
         let ui = ui.clone();
         async move {
             let mut initial_monitoring = initial_monitoring;
             loop {
+                let inventory = ui.management.inventory();
+                let devices = inventory.devices.clone();
+                let root = inventory.root();
                 ui.update_dashboard(|data| {
                     data.discovering = true;
                     data.discovery_error = None;
@@ -533,7 +573,7 @@ async fn run_backend(ui: SharedUi, shutdown: watch::Receiver<bool>, once: bool) 
 
                 let result = run_topology_discovery(
                     devices.clone(),
-                    "RouterSSH",
+                    &root,
                     ui.clone(),
                     initial_monitoring.take(),
                 )
@@ -563,38 +603,28 @@ async fn run_backend(ui: SharedUi, shutdown: watch::Receiver<bool>, once: bool) 
         let monitor_state = monitor_state.clone();
         let ui = ui.clone();
         async move {
-            let seconds = match std::env::var("CISCOPILOT_MONITOR_INTERVAL") {
-                Ok(value) => match value.parse::<u64>() {
-                    Ok(seconds) if seconds > 0 && seconds <= 31_536_000 => seconds,
-                    _ => {
-                        eprintln!(
-                            "[CONFIG] Invalid CISCOPILOT_MONITOR_INTERVAL; using {}",
-                            MONITOR_INTERVAL
-                        );
-                        MONITOR_INTERVAL
-                    }
-                },
-                Err(_) => MONITOR_INTERVAL,
-            };
-
-            let mut interval = tokio::time::interval(Duration::from_secs(seconds));
-            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            let mut seconds = settings.interval_seconds;
 
             println!("[+] Monitoring service started");
             println!("[+] Monitoring interval: {} seconds", seconds);
 
             ui.update_dashboard(|data| data.interval_seconds = seconds);
             let mut initial_receiver = Some(initial_receiver);
+            let mut next = tokio::time::Instant::now();
 
             loop {
                 tokio::select! {
-                    _ = interval.tick() => {
+                    _ = tokio::time::sleep_until(next) => {
                         if ui.controls.paused.load(std::sync::atomic::Ordering::Relaxed) {
+                            next = tokio::time::Instant::now() + Duration::from_secs(seconds);
                             continue;
                         }
                     }
-                    _ = ui.controls.monitor_now.notified() => {
-                        interval.reset();
+                    _ = ui.controls.monitor_now.notified() => {}
+                    _ = ui.controls.settings_changed.notified() => {
+                        seconds = ui.management.inventory().settings.interval_seconds;
+                        next = tokio::time::Instant::now() + Duration::from_secs(seconds);
+                        continue;
                     }
                 }
 
@@ -606,22 +636,51 @@ async fn run_backend(ui: SharedUi, shutdown: watch::Receiver<bool>, once: bool) 
 
                 let result = {
                     let mut state = monitor_state.lock().await;
-                    run_monitoring_cycle(
-                        devices.clone(),
-                        executable_commands.clone(),
-                        &mut state,
-                        initial_receiver.take(),
-                        &ui,
-                    )
-                    .await
+                    {
+                        let inventory = ui.management.inventory();
+                        run_monitoring_cycle(
+                            inventory.devices.clone(),
+                            inventory.enabled_commands(),
+                            &mut state,
+                            initial_receiver.take(),
+                            &ui,
+                        )
+                        .await
+                    }
                 };
 
                 let error_message = result.as_ref().err().map(|error| format!("{:#}", error));
+                let duration_ms = started.elapsed().as_millis() as u64;
                 ui.update_dashboard(|data| {
                     data.running = false;
-                    data.duration_ms = started.elapsed().as_millis() as u64;
+                    data.duration_ms = duration_ms;
                     data.error = error_message;
+                    let online = data
+                        .devices
+                        .iter()
+                        .filter(|device| {
+                            data.monitors.get(&device.name).and_then(|m| m.online) == Some(true)
+                        })
+                        .count();
+                    let offline = data
+                        .devices
+                        .iter()
+                        .filter(|device| {
+                            data.monitors.get(&device.name).and_then(|m| m.online) == Some(false)
+                        })
+                        .count();
+                    data.history.push(gui::state::CycleHistory {
+                        timestamp: Utc::now().to_rfc3339(),
+                        online,
+                        offline,
+                        duration_ms,
+                    });
+                    if data.history.len() > 60 {
+                        data.history.remove(0);
+                    }
                 });
+                seconds = ui.management.inventory().settings.interval_seconds;
+                next = tokio::time::Instant::now() + Duration::from_secs(seconds);
 
                 if once {
                     return result;
@@ -657,6 +716,7 @@ async fn run_backend(ui: SharedUi, shutdown: watch::Receiver<bool>, once: bool) 
 
     let result = tokio::select! {
         result = services => result,
+        _ = management::run(ui.clone()) => Err(anyhow!("Management service stopped")),
         _ = wait_for_shutdown(shutdown) => {
             println!("[+] Shutdown requested");
             Ok(())
@@ -739,7 +799,16 @@ fn main() -> eframe::Result<()> {
 
             println!("[+] Async runtime started with {} worker threads", workers);
 
-            let result = runtime.block_on(run_backend(backend_ui, shutdown_rx, mode == Mode::Once));
+            let result = runtime.block_on(run_backend(
+                backend_ui.clone(),
+                shutdown_rx,
+                mode == Mode::Once,
+            ));
+            if let Err(error) = &result {
+                backend_ui.update_dashboard(|data| {
+                    data.error = Some(format!("Backend error: {:#}", error));
+                });
+            }
 
             runtime.shutdown_timeout(Duration::from_secs(3));
             result

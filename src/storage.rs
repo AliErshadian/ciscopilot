@@ -28,6 +28,34 @@ pub fn write_atomic(path: &str, data: impl AsRef<[u8]>) -> Result<()> {
     result.with_context(|| format!("Cannot write file: {}", path))
 }
 
+/// Save credentials and device configurations with owner-only permissions.
+pub fn write_private(path: &str, data: impl AsRef<[u8]>) -> Result<()> {
+    use std::io::Write;
+
+    let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let temporary = format!("{}.{}.{}.tmp", path, std::process::id(), counter);
+
+    let result = (|| -> std::io::Result<()> {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&temporary)?;
+        file.write_all(data.as_ref())?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temporary, path)
+    })();
+
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result.with_context(|| format!("Cannot write file: {}", path))
+}
+
 pub async fn save_json<T>(path: impl Into<String>, data: T) -> Result<()>
 where
     T: serde::Serialize + Send + 'static,

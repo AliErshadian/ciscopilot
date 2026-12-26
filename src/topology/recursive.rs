@@ -1,6 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use chrono::Utc;
 use std::sync::Arc;
 use tokio::sync::mpsc::UnboundedSender;
@@ -219,11 +219,36 @@ pub async fn discover_all_devices(
     let root = unique_devices
         .iter()
         .find(|device| device.name == root_device)
-        .cloned()
-        .ok_or_else(|| anyhow!("Root device not found in inventory"))?;
+        .or_else(|| unique_devices.first())
+        .cloned();
+
+    let Some(root) = root else {
+        let topology = NetworkTopology {
+            root_device: String::new(),
+            generated_at: Utc::now().to_rfc3339(),
+            nodes: Vec::new(),
+            links: Vec::new(),
+            unknown_neighbors: Vec::new(),
+            dhcp_clients: Vec::new(),
+        };
+        if let Some(initial) = initial_monitoring {
+            let _ = initial.sender.send(Vec::new());
+        }
+        if let Some(sender) = progress_sender {
+            let _ = sender.send(DiscoveryProgress {
+                message: "No devices configured".into(),
+                device_name: None,
+                scanned_devices: 0,
+                known_devices: 0,
+                topology: topology.clone(),
+                finished: true,
+            });
+        }
+        return Ok(topology);
+    };
 
     let mut topology = NetworkTopology {
-        root_device: root_device.to_string(),
+        root_device: root.name.clone(),
         generated_at: Utc::now().to_rfc3339(),
         nodes: unique_devices
             .iter()

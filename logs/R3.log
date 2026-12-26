@@ -32,15 +32,15 @@ Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP
 Gateway of last resort is not set
 
       10.0.0.0/8 is variably subnetted, 6 subnets, 2 masks
-D        10.10.10.0/24 [90/3072] via 10.10.11.1, 00:39:52, GigabitEthernet0/0
+D        10.10.10.0/24 [90/3072] via 10.10.11.1, 00:54:24, GigabitEthernet0/0
 C        10.10.11.0/24 is directly connected, GigabitEthernet0/0
 L        10.10.11.2/32 is directly connected, GigabitEthernet0/0
-D        10.10.12.0/24 [90/3072] via 10.10.11.1, 00:39:52, GigabitEthernet0/0
+D        10.10.12.0/24 [90/3072] via 10.10.11.1, 00:54:24, GigabitEthernet0/0
 C        10.10.13.0/24 is directly connected, GigabitEthernet2/0
 L        10.10.13.1/32 is directly connected, GigabitEthernet2/0
       100.0.0.0/24 is subnetted, 1 subnets
-D        100.100.100.0 [90/3072] via 10.10.11.1, 00:39:52, GigabitEthernet0/0
-D     192.168.2.0/24 [90/3328] via 10.10.11.1, 00:39:51, GigabitEthernet0/0
+D        100.100.100.0 [90/3072] via 10.10.11.1, 00:54:24, GigabitEthernet0/0
+D     192.168.2.0/24 [90/3328] via 10.10.11.1, 00:54:23, GigabitEthernet0/0
       192.168.3.0/24 is variably subnetted, 2 subnets, 2 masks
 C        192.168.3.0/24 is directly connected, GigabitEthernet1/0
 L        192.168.3.1/32 is directly connected, GigabitEthernet1/0
@@ -55,7 +55,7 @@ Entry address(es):
   IP address: 10.10.11.1
 Platform: Cisco 7206VXR,  Capabilities: Router Source-Route-Bridge 
 Interface: GigabitEthernet0/0,  Port ID (outgoing port): GigabitEthernet3/0
-Holdtime : 167 sec
+Holdtime : 123 sec
 
 Version :
 Cisco IOS Software, 7200 Software (C7200-ADVENTERPRISEK9-M), Version 15.3(3)XB12, RELEASE SOFTWARE (fc2)
@@ -74,7 +74,7 @@ Entry address(es):
   IP address: 10.10.13.2
 Platform: Cisco 7206VXR,  Capabilities: Router Source-Route-Bridge 
 Interface: GigabitEthernet2/0,  Port ID (outgoing port): GigabitEthernet0/0
-Holdtime : 139 sec
+Holdtime : 135 sec
 
 Version :
 Cisco IOS Software, 7200 Software (C7200-ADVENTERPRISEK9-M), Version 15.3(3)XB12, RELEASE SOFTWARE (fc2)
