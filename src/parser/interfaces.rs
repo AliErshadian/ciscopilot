@@ -20,10 +20,7 @@ pub fn parse_interfaces(output: &str) -> Vec<Interface> {
         }
 
         // Detect Cisco interface table header
-        if line.contains("Interface")
-            && line.contains("IP-Address")
-            && line.contains("Protocol")
-        {
+        if line.contains("Interface") && line.contains("IP-Address") && line.contains("Protocol") {
             inside_table = true;
             continue;
         }
@@ -66,10 +63,7 @@ pub fn print_interfaces(interfaces: &[Interface]) {
     println!("================ INTERFACE STATUS ================");
     println!(
         "{:<25} {:<18} {:<25} {:<12}",
-        "INTERFACE",
-        "IP ADDRESS",
-        "STATUS",
-        "PROTOCOL"
+        "INTERFACE", "IP ADDRESS", "STATUS", "PROTOCOL"
     );
 
     println!("{}", "-".repeat(82));
@@ -77,10 +71,7 @@ pub fn print_interfaces(interfaces: &[Interface]) {
     for interface in interfaces {
         println!(
             "{:<25} {:<18} {:<25} {:<12}",
-            interface.name,
-            interface.ip_address,
-            interface.status,
-            interface.protocol
+            interface.name, interface.ip_address, interface.status, interface.protocol
         );
     }
 

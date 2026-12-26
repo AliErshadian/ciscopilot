@@ -30,9 +30,7 @@ pub fn parse_cdp_neighbors(output: &str) -> Vec<CdpNeighbor> {
         };
 
         if line.starts_with("IP address:") {
-            neighbor.ip_address = Some(
-                line.split_once(':').unwrap().1.trim().to_string()
-            );
+            neighbor.ip_address = Some(line.split_once(':').unwrap().1.trim().to_string());
         }
 
         if line.starts_with("Platform:") {
@@ -40,11 +38,9 @@ pub fn parse_cdp_neighbors(output: &str) -> Vec<CdpNeighbor> {
 
             let mut parts = value.splitn(2, "Capabilities:");
 
-            neighbor.platform = parts.next().map(|v| {
-                v.trim()
-                    .trim_end_matches(',')
-                    .to_string()
-            });
+            neighbor.platform = parts
+                .next()
+                .map(|v| v.trim().trim_end_matches(',').to_string());
 
             if let Some(capabilities) = parts.next() {
                 neighbor.capabilities = Some(capabilities.trim().to_string());
@@ -65,14 +61,13 @@ pub fn parse_cdp_neighbors(output: &str) -> Vec<CdpNeighbor> {
         }
 
         if line.starts_with("Holdtime") {
-            neighbor.holdtime = line
-                .split_once(':')
-                .and_then(|(_, value)| {
-                    value.trim()
-                        .split_whitespace()
-                        .next()
-                        .and_then(|v| v.parse::<u32>().ok())
-                });
+            neighbor.holdtime = line.split_once(':').and_then(|(_, value)| {
+                value
+                    .trim()
+                    .split_whitespace()
+                    .next()
+                    .and_then(|v| v.parse::<u32>().ok())
+            });
         }
 
         if line.starts_with("Cisco IOS Software") {
@@ -80,9 +75,7 @@ pub fn parse_cdp_neighbors(output: &str) -> Vec<CdpNeighbor> {
         }
 
         if line.starts_with("Duplex:") {
-            neighbor.duplex = Some(
-                line.split_once(':').unwrap().1.trim().to_string()
-            );
+            neighbor.duplex = Some(line.split_once(':').unwrap().1.trim().to_string());
         }
     }
 

@@ -1,18 +1,12 @@
-
 use eframe::egui;
 use std::collections::HashMap;
 
 use crate::topology::models::NetworkTopology;
 
-pub fn draw_topology(
-    ui: &mut egui::Ui,
-    topology: &NetworkTopology,
-    selected: &mut Option<String>,
-) {
+pub fn draw_topology(ui: &mut egui::Ui, topology: &NetworkTopology, selected: &mut Option<String>) {
     let available = ui.available_size();
 
-    let (response, painter) =
-        ui.allocate_painter(available, egui::Sense::hover());
+    let (response, painter) = ui.allocate_painter(available, egui::Sense::hover());
 
     let rect = response.rect;
     let center = rect.center();
@@ -43,19 +37,12 @@ pub fn draw_topology(
             let x = if count == 1 {
                 center.x
             } else {
-                rect.left()
-                    + 120.0
-                    + (rect.width() - 240.0)
-                        * index as f32
-                        / (count - 1) as f32
+                rect.left() + 120.0 + (rect.width() - 240.0) * index as f32 / (count - 1) as f32
             };
 
             let y = rect.top() + 100.0 + depth as f32 * 170.0;
 
-            positions.insert(
-                node.name.clone(),
-                egui::pos2(x, y),
-            );
+            positions.insert(node.name.clone(), egui::pos2(x, y));
         }
     }
 
@@ -73,16 +60,10 @@ pub fn draw_topology(
 
         painter.line_segment(
             [*start, *end],
-            egui::Stroke::new(
-                2.5,
-                egui::Color32::from_rgb(70, 160, 220),
-            ),
+            egui::Stroke::new(2.5_f32, egui::Color32::from_rgb(70, 160, 220)),
         );
 
-        let midpoint = egui::pos2(
-            (start.x + end.x) / 2.0,
-            (start.y + end.y) / 2.0,
-        );
+        let midpoint = egui::pos2((start.x + end.x) / 2.0, (start.y + end.y) / 2.0);
 
         painter.text(
             midpoint + egui::vec2(0.0, -18.0),
@@ -106,13 +87,9 @@ pub fn draw_topology(
             continue;
         };
 
-        let node_rect = egui::Rect::from_center_size(
-            *position,
-            egui::vec2(145.0, 75.0),
-        );
+        let node_rect = egui::Rect::from_center_size(*position, egui::vec2(145.0, 75.0));
 
-        let is_selected =
-            selected.as_deref() == Some(&node.name);
+        let is_selected = selected.as_deref() == Some(&node.name);
 
         let fill = if node.reachable {
             egui::Color32::from_rgb(25, 75, 65)
@@ -130,7 +107,7 @@ pub fn draw_topology(
             node_rect,
             10.0,
             fill,
-            egui::Stroke::new(2.0, stroke_color),
+            egui::Stroke::new(2.0_f32, stroke_color),
             egui::StrokeKind::Outside,
         );
 
@@ -162,20 +139,14 @@ pub fn draw_topology(
             },
         );
 
-        let interaction = ui.interact(
-            node_rect,
-            ui.id().with(&node.name),
-            egui::Sense::click(),
-        );
+        let interaction = ui.interact(node_rect, ui.id().with(&node.name), egui::Sense::click());
 
         if interaction.clicked() {
             *selected = Some(node.name.clone());
         }
 
         if interaction.hovered() {
-            ui.ctx().set_cursor_icon(
-                egui::CursorIcon::PointingHand,
-            );
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
     }
 
@@ -183,10 +154,8 @@ pub fn draw_topology(
     // DHCP CLIENT NODES
     // -------------------------------------------------
 
-    let mut clients_by_server: HashMap<
-        String,
-        Vec<&crate::topology::models::DhcpClientNode>,
-    > = HashMap::new();
+    let mut clients_by_server: HashMap<String, Vec<&crate::topology::models::DhcpClientNode>> =
+        HashMap::new();
 
     for client in &topology.dhcp_clients {
         clients_by_server
@@ -214,21 +183,14 @@ pub fn draw_topology(
                 .saturating_sub(row * clients_per_row)
                 .min(clients_per_row);
 
-            let total_width =
-                row_count as f32 * client_width
-                    + (row_count.saturating_sub(1) as f32)
-                        * horizontal_gap;
+            let total_width = row_count as f32 * client_width
+                + (row_count.saturating_sub(1) as f32) * horizontal_gap;
 
             let start_x = router_position.x - total_width / 2.0;
 
-            let x = start_x
-                + column as f32
-                    * (client_width + horizontal_gap)
-                + client_width / 2.0;
+            let x = start_x + column as f32 * (client_width + horizontal_gap) + client_width / 2.0;
 
-            let y = router_position.y
-                + 115.0
-                + row as f32 * 85.0;
+            let y = router_position.y + 115.0 + row as f32 * 85.0;
 
             let client_position = egui::pos2(x, y);
 
@@ -238,10 +200,7 @@ pub fn draw_topology(
                     *router_position + egui::vec2(0.0, 38.0),
                     client_position - egui::vec2(0.0, 28.0),
                 ],
-                egui::Stroke::new(
-                    1.8,
-                    egui::Color32::from_rgb(70, 180, 220),
-                ),
+                egui::Stroke::new(1.8_f32, egui::Color32::from_rgb(70, 180, 220)),
             );
 
             let client_rect = egui::Rect::from_center_size(
@@ -253,10 +212,7 @@ pub fn draw_topology(
                 client_rect,
                 8.0,
                 egui::Color32::from_rgb(30, 55, 95),
-                egui::Stroke::new(
-                    1.5,
-                    egui::Color32::from_rgb(75, 160, 220),
-                ),
+                egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(75, 160, 220)),
                 egui::StrokeKind::Outside,
             );
 

@@ -1,34 +1,39 @@
 {
   "devices": {
-    "R2": {
+    "R3": {
+      "GigabitEthernet0/0": {
+        "ip_address": "10.10.11.2",
+        "status": "up",
+        "protocol": "up"
+      },
+      "GigabitEthernet2/0": {
+        "ip_address": "10.10.13.1",
+        "status": "up",
+        "protocol": "up"
+      },
+      "GigabitEthernet3/0": {
+        "ip_address": "unassigned",
+        "status": "administratively down",
+        "protocol": "down"
+      },
       "Ethernet0/0": {
         "ip_address": "unassigned",
         "status": "administratively down",
         "protocol": "down"
       },
       "GigabitEthernet1/0": {
-        "ip_address": "192.168.2.1",
+        "ip_address": "192.168.3.1",
         "status": "up",
         "protocol": "up"
-      },
-      "GigabitEthernet0/0": {
-        "ip_address": "10.10.12.2",
-        "status": "up",
-        "protocol": "up"
-      },
-      "GigabitEthernet2/0": {
-        "ip_address": "unassigned",
-        "status": "administratively down",
-        "protocol": "down"
-      },
-      "GigabitEthernet3/0": {
-        "ip_address": "unassigned",
-        "status": "administratively down",
-        "protocol": "down"
       }
     },
     "R4": {
       "Ethernet0/0": {
+        "ip_address": "unassigned",
+        "status": "administratively down",
+        "protocol": "down"
+      },
+      "GigabitEthernet1/0": {
         "ip_address": "unassigned",
         "status": "administratively down",
         "protocol": "down"
@@ -47,24 +52,36 @@
         "ip_address": "unassigned",
         "status": "administratively down",
         "protocol": "down"
+      }
+    },
+    "R2": {
+      "Ethernet0/0": {
+        "ip_address": "unassigned",
+        "status": "administratively down",
+        "protocol": "down"
+      },
+      "GigabitEthernet2/0": {
+        "ip_address": "unassigned",
+        "status": "administratively down",
+        "protocol": "down"
+      },
+      "GigabitEthernet0/0": {
+        "ip_address": "10.10.12.2",
+        "status": "up",
+        "protocol": "up"
       },
       "GigabitEthernet1/0": {
+        "ip_address": "192.168.2.1",
+        "status": "up",
+        "protocol": "up"
+      },
+      "GigabitEthernet3/0": {
         "ip_address": "unassigned",
         "status": "administratively down",
         "protocol": "down"
       }
     },
     "RouterSSH": {
-      "GigabitEthernet0/0": {
-        "ip_address": "100.100.100.100",
-        "status": "up",
-        "protocol": "up"
-      },
-      "GigabitEthernet1/0": {
-        "ip_address": "10.10.10.1",
-        "status": "up",
-        "protocol": "up"
-      },
       "Ethernet0/0": {
         "ip_address": "unassigned",
         "status": "administratively down",
@@ -75,37 +92,20 @@
         "status": "up",
         "protocol": "up"
       },
+      "GigabitEthernet1/0": {
+        "ip_address": "10.10.10.1",
+        "status": "up",
+        "protocol": "up"
+      },
       "GigabitEthernet3/0": {
         "ip_address": "10.10.11.1",
         "status": "up",
         "protocol": "up"
-      }
-    },
-    "R3": {
-      "GigabitEthernet1/0": {
-        "ip_address": "192.168.3.1",
-        "status": "up",
-        "protocol": "up"
-      },
-      "GigabitEthernet2/0": {
-        "ip_address": "10.10.13.1",
-        "status": "up",
-        "protocol": "up"
-      },
-      "Ethernet0/0": {
-        "ip_address": "unassigned",
-        "status": "administratively down",
-        "protocol": "down"
       },
       "GigabitEthernet0/0": {
-        "ip_address": "10.10.11.2",
+        "ip_address": "100.100.100.100",
         "status": "up",
         "protocol": "up"
-      },
-      "GigabitEthernet3/0": {
-        "ip_address": "unassigned",
-        "status": "administratively down",
-        "protocol": "down"
       }
     }
   }

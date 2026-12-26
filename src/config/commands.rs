@@ -1,7 +1,5 @@
-
 use anyhow::{Context, Result};
 use serde::Deserialize;
-use std::fs;
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Command {
@@ -15,12 +13,13 @@ pub struct CommandConfig {
     pub commands: Vec<Command>,
 }
 
-pub fn load_commands(path: &str) -> Result<Vec<Command>> {
-    let content = fs::read_to_string(path)
+pub async fn load_commands(path: &str) -> Result<Vec<Command>> {
+    let content = tokio::fs::read_to_string(path)
+        .await
         .context("Failed to read commands.json")?;
 
-    let config: CommandConfig = serde_json::from_str(&content)
-        .context("Invalid commands.json format")?;
+    let config: CommandConfig =
+        serde_json::from_str(&content).context("Invalid commands.json format")?;
 
     let commands: Vec<Command> = config
         .commands

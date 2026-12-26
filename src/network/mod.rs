@@ -1,2 +1,2 @@
-pub mod ssh;
 pub mod batch;
+pub mod ssh;

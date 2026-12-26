@@ -1,4 +1,3 @@
-
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -21,10 +20,8 @@ pub fn parse_dhcp_bindings(output: &str) -> Vec<DhcpClient> {
 
         let ip = parts[0];
 
-        let valid_ip = ip.split('.').count() == 4
-            && ip.split('.').all(|octet| {
-                octet.parse::<u8>().is_ok()
-            });
+        let valid_ip =
+            ip.split('.').count() == 4 && ip.split('.').all(|octet| octet.parse::<u8>().is_ok());
 
         if !valid_ip {
             continue;
@@ -40,10 +37,7 @@ pub fn parse_dhcp_bindings(output: &str) -> Vec<DhcpClient> {
             ip_address: ip.to_string(),
             mac_address: mac.to_string(),
             lease_expiration: parts[2].to_string(),
-            client_type: parts
-                .get(3)
-                .unwrap_or(&"Unknown")
-                .to_string(),
+            client_type: parts.get(3).unwrap_or(&"Unknown").to_string(),
         });
     }
 

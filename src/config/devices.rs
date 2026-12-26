@@ -1,6 +1,5 @@
 use anyhow::Result;
 use serde::Deserialize;
-use std::fs;
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Device {
@@ -17,11 +16,10 @@ pub struct DeviceConfig {
     pub devices: Vec<Device>,
 }
 
-pub fn load_devices(path: &str) -> Result<DeviceConfig> {
-    let content = fs::read_to_string(path)?;
+pub async fn load_devices(path: &str) -> Result<DeviceConfig> {
+    let content = tokio::fs::read_to_string(path).await?;
 
-    let config: DeviceConfig =
-        serde_json::from_str(&content)?;
+    let config: DeviceConfig = serde_json::from_str(&content)?;
 
     Ok(config)
 }

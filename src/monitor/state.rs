@@ -1,10 +1,7 @@
-
 use anyhow::{Context, Result};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::fs;
-use std::path::Path;
 
 use crate::parser::interfaces::Interface;
 
@@ -19,8 +16,7 @@ pub struct InterfaceSnapshot {
 
 impl InterfaceSnapshot {
     pub fn is_up(&self) -> bool {
-        self.status.eq_ignore_ascii_case("up")
-            && self.protocol.eq_ignore_ascii_case("up")
+        self.status.eq_ignore_ascii_case("up") && self.protocol.eq_ignore_ascii_case("up")
     }
 
     pub fn display_state(&self) -> String {
@@ -30,36 +26,22 @@ impl InterfaceSnapshot {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MonitorState {
-    pub devices: HashMap<
-        String,
-        HashMap<String, InterfaceSnapshot>
-    >,
+    pub devices: HashMap<String, HashMap<String, InterfaceSnapshot>>,
 }
 
-pub fn load_state(path: &str) -> Result<MonitorState> {
-    if !Path::new(path).exists() {
-        return Ok(MonitorState::default());
-    }
+pub async fn load_state(path: &str) -> Result<MonitorState> {
+    let content = match tokio::fs::read_to_string(path).await {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(MonitorState::default());
+        }
+        Err(error) => return Err(error).context("Failed to read monitor state"),
+    };
 
-    let content = fs::read_to_string(path)
-        .context("Failed to read monitor state")?;
-
-    let state: MonitorState = serde_json::from_str(&content)
-        .context("Invalid monitor state JSON")?;
-
-    Ok(state)
-}
-
-pub fn save_state(
-    path: &str,
-    state: &MonitorState,
-) -> Result<()> {
-    let json = serde_json::to_string_pretty(state)?;
-
-    fs::write(path, json)
-        .context("Failed to save monitor state")?;
-
-    Ok(())
+    crate::storage::blocking(move || {
+        serde_json::from_str(&content).context("Invalid monitor state JSON")
+    })
+    .await
 }
 
 pub fn update_device_state(
@@ -67,7 +49,6 @@ pub fn update_device_state(
     device_name: &str,
     interfaces: &[Interface],
 ) -> Vec<MonitorEvent> {
-
     let mut events = Vec::new();
 
     let current: HashMap<String, InterfaceSnapshot> = interfaces
@@ -86,12 +67,8 @@ pub fn update_device_state(
 
     // Compare with previous state
     if let Some(previous) = state.devices.get(device_name) {
-
         for (interface_name, current_interface) in &current {
-
-            let Some(previous_interface) =
-                previous.get(interface_name)
-            else {
+            let Some(previous_interface) = previous.get(interface_name) else {
                 continue;
             };
 
@@ -100,7 +77,6 @@ pub fn update_device_state(
 
             // Detect UP / DOWN transitions
             if previous_up != current_up {
-
                 let event_type = if current_up {
                     "INTERFACE_UP"
                 } else {
@@ -118,9 +94,7 @@ pub fn update_device_state(
             }
 
             // Detect IP changes
-            if previous_interface.ip_address
-                != current_interface.ip_address
-            {
+            if previous_interface.ip_address != current_interface.ip_address {
                 events.push(MonitorEvent {
                     timestamp: Utc::now().to_rfc3339(),
                     device_name: device_name.to_string(),
@@ -132,17 +106,11 @@ pub fn update_device_state(
             }
         }
     } else {
-        println!(
-            "[MONITOR] Initial baseline created for {}",
-            device_name
-        );
+        println!("[MONITOR] Initial baseline created for {}", device_name);
     }
 
     // Save the latest state
-    state.devices.insert(
-        device_name.to_string(),
-        current,
-    );
+    state.devices.insert(device_name.to_string(), current);
 
     events
 }

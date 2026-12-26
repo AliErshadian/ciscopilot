@@ -1,8 +1,7 @@
-
-use serde::Serialize;
 use crate::parser::interfaces::Interface;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HealthReport {
     pub total: usize,
     pub up: usize,
@@ -18,10 +17,7 @@ pub fn analyze_interfaces(interfaces: &[Interface]) -> HealthReport {
 
     let up = interfaces
         .iter()
-        .filter(|i| {
-            i.status.eq_ignore_ascii_case("up")
-                && i.protocol.eq_ignore_ascii_case("up")
-        })
+        .filter(|i| i.status.eq_ignore_ascii_case("up") && i.protocol.eq_ignore_ascii_case("up"))
         .count();
 
     let down = total - up;
@@ -39,17 +35,12 @@ pub fn analyze_interfaces(interfaces: &[Interface]) -> HealthReport {
         {
             issues.push(format!(
                 "{} is not fully operational (Status: {}, Protocol: {})",
-                interface.name,
-                interface.status,
-                interface.protocol
+                interface.name, interface.status, interface.protocol
             ));
         }
 
         if interface.ip_address.eq_ignore_ascii_case("unassigned") {
-            issues.push(format!(
-                "{} has no IP address assigned",
-                interface.name
-            ));
+            issues.push(format!("{} has no IP address assigned", interface.name));
         }
     }
 

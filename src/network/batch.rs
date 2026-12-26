@@ -1,119 +1,128 @@
-
-use std::sync::Arc;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use anyhow::Result;
-use tokio::sync::{mpsc::UnboundedSender, Semaphore};
+use tokio::sync::{Mutex as AsyncMutex, Semaphore};
 use tokio::task::JoinSet;
 
 use crate::config::devices::Device;
-use crate::network::ssh::connect_and_execute;
+use crate::network::ssh::{CommandOutput, execute_commands};
 
 pub type BatchResult = (String, Result<String, String>);
 
-// Existing API: collects all results.
+pub fn env_limit(name: &str, default: usize) -> usize {
+    match std::env::var(name) {
+        Ok(value) => match value.parse::<usize>() {
+            Ok(parsed) if parsed > 0 && parsed <= 1024 => parsed,
+            _ => {
+                eprintln!("[CONFIG] Invalid {} value; using {}", name, default);
+                default
+            }
+        },
+        Err(_) => default,
+    }
+}
+
+static CONNECTIONS: OnceLock<Semaphore> = OnceLock::new();
+
+pub fn connection_limit(device_count: usize) -> usize {
+    // By default, scan all configured devices together.
+    env_limit("CISCOPILOT_MAX_CONNECTIONS", device_count.max(1))
+}
+
+pub fn configure_connections(device_count: usize) {
+    let limit = connection_limit(device_count).min(Semaphore::MAX_PERMITS);
+    let _ = CONNECTIONS.set(Semaphore::new(limit));
+}
+
+fn connections() -> &'static Semaphore {
+    CONNECTIONS.get_or_init(|| Semaphore::new(connection_limit(10)))
+}
+
+static DEVICE_LOCKS: LazyLock<Mutex<HashMap<(String, u16), Arc<AsyncMutex<()>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Share a global connection limit across discovery and monitoring.
+/// Serialize sessions to the same device to avoid exhausting router VTY lines.
+pub async fn execute_device<F>(
+    device: &Device,
+    commands: &[String],
+    tolerate_later_errors: bool,
+    on_command: F,
+) -> Result<CommandOutput>
+where
+    F: FnMut(usize, &Result<String, String>) + Send,
+{
+    let device_lock = {
+        let mut locks = DEVICE_LOCKS
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        locks
+            .entry((device.host.clone(), device.port))
+            .or_insert_with(|| Arc::new(AsyncMutex::new(())))
+            .clone()
+    };
+
+    let _device_guard = device_lock.lock().await;
+    let _permit = connections().acquire().await?;
+
+    execute_commands(device, commands, tolerate_later_errors, on_command).await
+}
+
 pub async fn execute_batch(
     devices: Vec<Device>,
     commands: Vec<String>,
     max_workers: usize,
 ) -> Result<Vec<BatchResult>> {
-
-    execute_batch_internal(
-        devices,
-        commands,
-        max_workers,
-        None,
-    )
-    .await
-}
-
-// New API: sends each result as soon as its SSH task completes.
-pub async fn execute_batch_streaming(
-    devices: Vec<Device>,
-    commands: Vec<String>,
-    max_workers: usize,
-    sender: UnboundedSender<BatchResult>,
-) -> Result<Vec<BatchResult>> {
-
-    execute_batch_internal(
-        devices,
-        commands,
-        max_workers,
-        Some(sender),
-    )
-    .await
-}
-
-async fn execute_batch_internal(
-    devices: Vec<Device>,
-    commands: Vec<String>,
-    max_workers: usize,
-    sender: Option<UnboundedSender<BatchResult>>,
-) -> Result<Vec<BatchResult>> {
-
-    let semaphore = Arc::new(
-        Semaphore::new(max_workers.max(1))
-    );
-
+    let commands = Arc::new(commands);
+    let mut pending: VecDeque<_> = devices.into_iter().enumerate().collect();
     let mut tasks = JoinSet::new();
+    let mut indexed_devices = HashMap::new();
+    let mut results = Vec::new();
+    let limit = max_workers.max(1);
 
-    // Launch SSH tasks.
-    for device in devices {
+    loop {
+        while tasks.len() < limit {
+            let Some((index, device)) = pending.pop_front() else {
+                break;
+            };
 
-        let semaphore = Arc::clone(&semaphore);
-        let commands = commands.clone();
-
-        tasks.spawn(async move {
-
-            // Limit concurrent SSH connections.
-            let _permit = semaphore
-                .acquire_owned()
-                .await
-                .map_err(|e| e.to_string())?;
-
+            let commands = Arc::clone(&commands);
             let name = device.name.clone();
 
-            // ssh2 is blocking, so run it outside Tokio workers.
-            let result = tokio::task::spawn_blocking(
-                move || {
-                    connect_and_execute(&device, &commands)
-                }
-            )
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string());
+            let handle = tasks.spawn(async move {
+                let result = execute_device(&device, &commands, false, |_, _| {})
+                    .await
+                    .map(|output| output.report)
+                    .map_err(|error| format!("{:#}", error));
 
-            Ok::<BatchResult, String>((name, result))
-        });
-    }
+                (index, (device.name, result))
+            });
 
-    let mut results = Vec::new();
-
-    // Collect results as tasks complete.
-    while let Some(task_result) = tasks.join_next().await {
-
-        let item: BatchResult = match task_result {
-
-            Ok(Ok(result)) => result,
-
-            Ok(Err(error)) => (
-                "Unknown Device".to_string(),
-                Err(error),
-            ),
-
-            Err(error) => (
-                "Task Error".to_string(),
-                Err(error.to_string()),
-            ),
-        };
-
-        // Publish immediately to the receiver.
-        if let Some(sender) = &sender {
-            let _ = sender.send(item.clone());
+            indexed_devices.insert(handle.id(), (index, name));
         }
 
-        // Also preserve the original collected result.
-        results.push(item);
+        let Some(joined) = tasks.join_next_with_id().await else {
+            break;
+        };
+
+        let (index, item) = match joined {
+            Ok((id, result)) => {
+                indexed_devices.remove(&id);
+                result
+            }
+            Err(error) => {
+                let (index, name) = indexed_devices
+                    .remove(&error.id())
+                    .unwrap_or((usize::MAX, "Unknown Device".to_string()));
+                (index, (name, Err(format!("Device task failed: {}", error))))
+            }
+        };
+
+        results.push((index, item));
     }
 
-    Ok(results)
+    // Preserve inventory order for deterministic monitoring and logs.
+    results.sort_by_key(|(index, _)| *index);
+    Ok(results.into_iter().map(|(_, item)| item).collect())
 }
